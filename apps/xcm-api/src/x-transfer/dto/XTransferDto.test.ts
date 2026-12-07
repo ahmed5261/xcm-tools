@@ -25,6 +25,44 @@ describe('location schemas', () => {
   });
 });
 
+describe('custom asset existential deposit', () => {
+  const baseAsset = {
+    symbol: 'USDT',
+    decimals: 6,
+    location: { parents: 1, interior: { Here: null } },
+  };
+
+  it.each(['1000000000', '0', '18446744073709551615'])(
+    'accepts a base-unit integer string %s',
+    (existentialDeposit) => {
+      expect(
+        CustomAssetInfoSchema.safeParse({ ...baseAsset, existentialDeposit })
+          .success,
+      ).toBe(true);
+    },
+  );
+
+  it.each(['1.5', '-1', '', '1e18', '0.5', 'abc', '18446744073709551616'])(
+    'rejects a non base-unit deposit %s',
+    (existentialDeposit) => {
+      expect(
+        CustomAssetInfoSchema.safeParse({ ...baseAsset, existentialDeposit })
+          .success,
+      ).toBe(false);
+    },
+  );
+
+  it('names the deposit in the validation error', () => {
+    const result = CustomAssetInfoSchema.safeParse({
+      ...baseAsset,
+      existentialDeposit: '0.5',
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['existentialDeposit']);
+  });
+});
+
 describe('amount schemas', () => {
   it('accepts a decimal amount for a transfer', () => {
     expect(

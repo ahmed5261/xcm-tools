@@ -22,12 +22,27 @@ const ProviderEntrySchema = z.object({
   endpoint: WsUrlSchema,
 });
 
+const U64_MAX = (1n << 64n) - 1n;
+
+// The deposit is a base-unit amount (planck), not a human-readable decimal, and it is passed
+// straight to BigInt() downstream. Validate it here so a decimal, negative, empty or oversized
+// string is a 400 at the edge instead of a 500 or a silently wrong sufficiency result later.
+const ExistentialDepositSchema = z
+  .string()
+  .regex(/^\d+$/, {
+    error:
+      'existentialDeposit must be a non-negative integer string in base units (planck)',
+  })
+  .refine((value) => !/^\d+$/.test(value) || BigInt(value) <= U64_MAX, {
+    error: 'existentialDeposit must fit in a u64',
+  });
+
 export const CustomAssetInfoSchema = z.object({
   symbol: z.string().min(1),
   decimals: z.number().int().nonnegative(),
   location: LocationSchema,
   assetId: z.string().optional(),
-  existentialDeposit: z.string(),
+  existentialDeposit: ExistentialDepositSchema,
   isFeeAsset: z.boolean().optional(),
   isNative: z.boolean().optional(),
   alias: z.string().optional(),
